@@ -1,0 +1,79 @@
+################################################################################
+# 用户构建钩子：CDT 生成 obj/makefile 时会 -include 本文件，所以内容不会被覆盖。
+#
+# 背景：.cproject 里已经声明 BLE_HID/HAL、BLE_HID/Profile 为源码目录，但如果
+#       Eclipse 的工程模型没刷新过（源码目录是在 IDE 外面新增的），CDT 生成的
+#       构建树里就不会包含它们，于是链接时报
+#       undefined reference to `CH58X_BLEInit / HAL_Init / HidDev_Init /
+#       HidDev_Register / Hid_AddService / Hid_SetParameter / Hid_GetParameter`。
+#       本文件在 CDT 没生成对应 subdir.mk 时，把 BLE_HID 的源码补进构建。
+#
+# 自失效：在 IDE 里刷新工程(F5)后重新 Build，CDT 自己生成了
+#         BLE_HID/HAL/subdir.mk 和 BLE_HID/Profile/subdir.mk，下面的 ifeq
+#         条件不成立，这段补丁自动失效，不会重复编译、不会重复链接。
+################################################################################
+
+# 本文件由 obj/makefile 以 "-include ../makefile.defs" 引入。用本文件自身
+# 的路径推出工程根目录，避免写死某一台机器的绝对路径（原来的
+# d:/Project/claude/... 在别的机器上不存在，导致 HAL.h / CONFIG.h 找不到）。
+BLE_HID_PROJ_ROOT := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
+
+BLE_HID_CFLAGS := -march=rv32imac -mabi=ilp32 -mcmodel=medany -msmall-data-limit=8 -mno-save-restore -fmax-errors=20 -Os -fmessage-length=0 -fsigned-char -ffunction-sections -fdata-sections -fno-common -g -DDEBUG=1 -I"$(BLE_HID_PROJ_ROOT)/StdPeriphDriver/inc" -I"$(BLE_HID_PROJ_ROOT)/RVMSIS" -I"$(BLE_HID_PROJ_ROOT)/src" -I"$(BLE_HID_PROJ_ROOT)/BLE_HID/HAL/include" -I"$(BLE_HID_PROJ_ROOT)/BLE_HID/LIB" -I"$(BLE_HID_PROJ_ROOT)/BLE_HID/Profile/include" -std=gnu99 -MMD -MP
+
+ifeq ($(filter BLE_HID/HAL/subdir.mk,$(MAKEFILE_LIST)),)
+C_SRCS += \
+../BLE_HID/HAL/MCU.c \
+../BLE_HID/HAL/RTC.c \
+../BLE_HID/HAL/SLEEP.c \
+
+OBJS += \
+./src/MCU.o \
+./src/RTC.o \
+./src/SLEEP.o \
+
+C_DEPS += \
+./src/MCU.d \
+./src/RTC.d \
+./src/SLEEP.d \
+
+src/MCU.o: ../BLE_HID/HAL/MCU.c
+	@	riscv-none-embed-gcc $(BLE_HID_CFLAGS) -MF"$(@:%.o=%.d)" -MT"$(@)" -c -o "$@" "$<"
+src/RTC.o: ../BLE_HID/HAL/RTC.c
+	@	riscv-none-embed-gcc $(BLE_HID_CFLAGS) -MF"$(@:%.o=%.d)" -MT"$(@)" -c -o "$@" "$<"
+src/SLEEP.o: ../BLE_HID/HAL/SLEEP.c
+	@	riscv-none-embed-gcc $(BLE_HID_CFLAGS) -MF"$(@:%.o=%.d)" -MT"$(@)" -c -o "$@" "$<"
+endif
+
+ifeq ($(filter BLE_HID/Profile/subdir.mk,$(MAKEFILE_LIST)),)
+C_SRCS += \
+../BLE_HID/Profile/battservice.c \
+../BLE_HID/Profile/devinfoservice.c \
+../BLE_HID/Profile/hiddev.c \
+../BLE_HID/Profile/hidkbdservice.c \
+../BLE_HID/Profile/scanparamservice.c \
+
+OBJS += \
+./src/battservice.o \
+./src/devinfoservice.o \
+./src/hiddev.o \
+./src/hidkbdservice.o \
+./src/scanparamservice.o \
+
+C_DEPS += \
+./src/battservice.d \
+./src/devinfoservice.d \
+./src/hiddev.d \
+./src/hidkbdservice.d \
+./src/scanparamservice.d \
+
+src/battservice.o: ../BLE_HID/Profile/battservice.c
+	@	riscv-none-embed-gcc $(BLE_HID_CFLAGS) -MF"$(@:%.o=%.d)" -MT"$(@)" -c -o "$@" "$<"
+src/devinfoservice.o: ../BLE_HID/Profile/devinfoservice.c
+	@	riscv-none-embed-gcc $(BLE_HID_CFLAGS) -MF"$(@:%.o=%.d)" -MT"$(@)" -c -o "$@" "$<"
+src/hiddev.o: ../BLE_HID/Profile/hiddev.c
+	@	riscv-none-embed-gcc $(BLE_HID_CFLAGS) -MF"$(@:%.o=%.d)" -MT"$(@)" -c -o "$@" "$<"
+src/hidkbdservice.o: ../BLE_HID/Profile/hidkbdservice.c
+	@	riscv-none-embed-gcc $(BLE_HID_CFLAGS) -MF"$(@:%.o=%.d)" -MT"$(@)" -c -o "$@" "$<"
+src/scanparamservice.o: ../BLE_HID/Profile/scanparamservice.c
+	@	riscv-none-embed-gcc $(BLE_HID_CFLAGS) -MF"$(@:%.o=%.d)" -MT"$(@)" -c -o "$@" "$<"
+endif

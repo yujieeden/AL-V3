@@ -1,0 +1,1 @@
+#define BLE_MEMHEAP_SIZE 6144
